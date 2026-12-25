@@ -16,7 +16,7 @@ Habib was responsible for the infrastructure, which was these three machines:
 | **Web server** | Windows Server 2025, Python, and Flask | Set up to run the site with Waitress, a production Python web server, as a scheduled task that starts with the machine. |
 | **Network monitor** | Kali Linux | Captures live traffic with tcpdump and saves it to a file for review. We tested it by running an nmap port scan and watching the scan appear. |
 
-The machines lived in the campus lab. This repository holds the website, its database, and the setup guide.
+The machines lived in the campus lab. This repository holds the website, its database, and the setup guide; the Kali tools and the security testing agent that the site calls ClaWD are not included.
 
 ## The website
 
@@ -61,7 +61,7 @@ python -c "from pathlib import Path; import shutil; p=Path('.env'); shutil.copyf
 ```
 
 1. Follow the [database steps](docs/APPLICATION.md#prepare-the-database) to create a demo database and an application user. The schema file recreates the demo tables.
-2. Edit `.env`: set `FLASK_ENV=development`, a new `FLASK_SECRET_KEY`, and your database connection. Add AI provider settings only if you want the AI features.
+2. Edit `.env`: set `FLASK_ENV=development`, a new `FLASK_SECRET_KEY`, your own `ADMIN_BASIC_USER` and `ADMIN_BASIC_PASS`, and your database connection. Add AI provider settings only if you want the AI features.
 3. Start the site with `python app.py` and open **http://localhost:8000**.
 
 To try the status page, use code `IB-2026-0042` with `cto@northridge-mfg.example`.
