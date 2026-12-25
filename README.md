@@ -1,30 +1,51 @@
-# CSUSB Capstone
+# CSUSB Capstone: IronBark
 
-For our Spring 2026 capstone at California State University, San Bernardino, our team built a website for **IronBark Security Solutions**, a fictional cybersecurity company. The project brings together a customer-facing application, a database, AI-assisted support, and a Windows server deployment.
+For our Spring 2026 capstone at California State University, San Bernardino, our four-person team built the network and the website of **IronBark Security Solutions**, a fictional cybersecurity company, in the university's cyber lab. We then prepared it for a red-team exercise.
 
 **Course:** IST 4910 · **Team DOGPARK:** Habib Jahshan, Liam Pearson, Brandon Deane, and Danny Hernandez.
 
-## What a visitor can do
+![Home page of the IronBark website](docs/screenshots/home.png)
+
+## The lab network
+
+Habib was responsible for the infrastructure, which was these three machines:
+
+| Machine | What it ran | How it was set up |
+| --- | --- | --- |
+| **Database server** | Red Hat Enterprise Linux and MariaDB | Listens on one internal address. A firewall zone accepts the database port only from the web server. The website's account can read, add, and update records, but it cannot delete them or change tables. |
+| **Web server** | Windows Server 2025, Python, and Flask | Set up to run the site with Waitress, a production Python web server, as a scheduled task that starts with the machine. |
+| **Network monitor** | Kali Linux | Captures live traffic with tcpdump and saves it to a file for review. We tested it by running an nmap port scan and watching the scan appear. |
+
+The machines lived in the campus lab. This repository holds the website, its database, and the setup guide.
+
+## The website
+
+The website was a team effort. A visitor can:
 
 | Feature | What it does |
 | --- | --- |
-| **Browse services and products** | Search and filter a catalog backed by a SQL database. |
-| **Ask for a recommendation** | Describe a business need and get an AI-assisted explanation of relevant catalog options. |
+| **Browse services and products** | Search and filter a catalog stored in the database. |
+| **Ask for a recommendation** | Describe a business need and get an AI-assisted explanation of matching catalog items. |
 | **Chat with ClaWD** | Ask the customer service assistant questions from any page. |
-| **Check project status** | Look up a sample engagement with its code and email, then request a plain-language summary. |
-| **Contact the company** | Submit an inquiry through a form that saves it to the database. |
+| **Check project status** | Look up a sample engagement with its code and email, and read a short summary. |
+| **Contact the company** | Send an inquiry through a form that saves it to the database. |
 
-The company, catalog, and sample customer records are coursework examples. The illustrations included in the repository are branding assets.
+| Catalog | Project status |
+| --- | --- |
+| ![Catalog page with search and filters](docs/screenshots/catalog.png) | ![Status page for a sample engagement](docs/screenshots/status.png) |
 
-## What we built behind it
+The company, its customers, its catalog, and the scan shown on the home page are made up for the course. The screenshots were taken without an AI key, so the status summary is the built-in fallback text.
 
-The site uses **Python and Flask**, with **MySQL/MariaDB or Microsoft SQL Server** for its data. The deployment files support **Windows Server and IIS**. AI requests go through the backend, so visitors do not receive the API key.
+## How the website is built
 
-The application includes checks against forged form submissions, limits on repeated requests, parameterized database queries, and browser security headers. The IIS configuration blocks direct access to source files and local settings. Server permissions, database credentials, and HTTPS still need to be configured for each deployment.
+- **Python and Flask**, with **MariaDB** for the data.
+- AI requests go through the backend, so visitors never receive the API key. Without a key, the rest of the site still works.
+- Checks against forged form submissions, limits on repeated requests, parameterized database queries, and browser security headers.
+- An IIS configuration is included as a second way to host the site on Windows Server.
 
 ## Run it locally
 
-You need Python 3.11 or later and a MySQL/MariaDB database. SQL Server is also supported; see the [setup guide](docs/APPLICATION.md).
+You need Python 3.11 or later and a MariaDB database. MySQL 8 also needs `python -m pip install cryptography`.
 
 ```bash
 git clone https://github.com/Bighabz/CSUSB-Capstone.git
@@ -32,22 +53,18 @@ cd CSUSB-Capstone
 python -m venv .venv
 ```
 
-Activate `.venv` with `source .venv/bin/activate` on macOS/Linux or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then:
+Activate `.venv` with `source .venv/bin/activate` on macOS or Linux, or `.\.venv\Scripts\Activate.ps1` in Windows PowerShell. Then:
 
 ```bash
 python -m pip install -r requirements.txt
 python -c "from pathlib import Path; import shutil; p=Path('.env'); shutil.copyfile('.env.example',p) if not p.exists() else None"
 ```
 
-1. Edit `.env`: set `FLASK_ENV=development`, a new `FLASK_SECRET_KEY`, your database connection, and your AI provider settings.
-2. Use the [database setup instructions](docs/APPLICATION.md#prepare-the-database) to create a disposable demo database and application user. The seed scripts recreate the demo tables.
-3. Start the site:
+1. Follow the [database steps](docs/APPLICATION.md#prepare-the-database) to create a demo database and an application user. The schema file recreates the demo tables.
+2. Edit `.env`: set `FLASK_ENV=development`, a new `FLASK_SECRET_KEY`, and your database connection. Add AI provider settings only if you want the AI features.
+3. Start the site with `python app.py` and open **http://localhost:8000**.
 
-```bash
-python app.py
-```
-
-Open **http://localhost:8000**. Browse the catalog and try the sample status lookup listed in the setup guide. AI features require a valid university or compatible provider key in your local `.env`.
+To try the status page, use code `IB-2026-0042` with `cto@northridge-mfg.example`.
 
 ## Explore the source
 
@@ -55,8 +72,6 @@ Open **http://localhost:8000**. Browse the catalog and try the sample status loo
 | --- | --- |
 | Pages and application routes | [app.py](app.py), [templates/](templates/), [static/](static/) |
 | Database connection and sample data | [database/](database/) |
-| Local setup and IIS deployment | [docs/APPLICATION.md](docs/APPLICATION.md), [web.config](web.config) |
-| Course requirements | [docs/PRD.md](docs/PRD.md) |
+| Local setup and IIS hosting | [docs/APPLICATION.md](docs/APPLICATION.md), [web.config](web.config) |
+| Our original plan | [docs/PRD.md](docs/PRD.md) |
 | Configuration template | [.env.example](.env.example) |
-
-This repository combines the former IronBark-app source and IronBark assets, with their development histories brought together. **CSUSB Capstone** is the project name; **IronBark** remains the fictional business used in the application.

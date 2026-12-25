@@ -10,7 +10,7 @@ Create a virtual environment and install `requirements.txt`, then copy `.env.exa
 | --- | --- |
 | `FLASK_ENV` | `development` for local HTTP testing; leave it empty for deployment. |
 | `FLASK_SECRET_KEY` | A new random value for session signing. |
-| `DB_ENGINE` | `mysql` or `mssql`. |
+| `DB_ENGINE` | `mysql`, which also covers MariaDB. |
 | `DB_HOST`, `DB_PORT` | Your database host and port. `localhost` is the local example. |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | The demo database and its application user's credentials. |
 | `UNIVERSITY_AI_API_URL`, `UNIVERSITY_AI_API_KEY`, `UNIVERSITY_AI_MODEL` | Your university or compatible AI provider settings. |
@@ -40,7 +40,7 @@ GRANT SELECT, INSERT, UPDATE ON ironbark.* TO 'ironbark_app'@'localhost';
 
 For separate web and database servers, replace the host restriction with your web server's actual host and allow database traffic only from that server. Enter the application credentials in `.env`; the web app should not use the administrator login.
 
-For SQL Server, install an appropriate Microsoft ODBC driver and `pyodbc`, run `database/schema_mssql.sql` in SQL Server Management Studio, and create a restricted application login. Set `DB_ENGINE=mssql` and `DB_ODBC_DRIVER` to the installed driver's name.
+A SQL Server schema (`database/schema_mssql.sql`) is included as a starting point only. The finished project ran on MariaDB, and the SQL Server path has not been tested.
 
 ## Start and check the site
 

@@ -7,6 +7,8 @@
 **Backend data source:** the configured database server
 **External AI service:** CSUSB University AI API (Bearer token auth)
 
+> This is the plan we wrote at the start, kept for reference. The finished site is described in the [main README](../README.md), and a few items here, such as how chat history is stored, were built differently.
+
 ---
 
 ## 1. Purpose
