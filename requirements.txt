@@ -3,7 +3,7 @@ python-dotenv==1.2.3
 requests==2.34.2
 
 # Pick ONE based on your Database VM:
-PyMySQL==1.1.1       # if MySQL / MariaDB on localhost
+PyMySQL[rsa]==1.1.1  # if MySQL / MariaDB on localhost ([rsa] is needed to log in to MySQL 8)
 # pyodbc==5.1.0      # if Microsoft SQL Server on localhost
 
 # For hosting under IIS (choose one approach):

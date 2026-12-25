@@ -45,7 +45,7 @@ The company, its customers, its catalog, and the scan shown on the home page are
 
 ## Run it locally
 
-You need Python 3.11 or later and a MariaDB database. MySQL 8 also needs `python -m pip install cryptography`.
+You need Python 3.11 or later and a MariaDB database, which is what the project ran on. The requirements also cover logging in to MySQL 8.
 
 ```bash
 git clone https://github.com/Bighabz/CSUSB-Capstone.git
@@ -66,12 +66,22 @@ python -c "from pathlib import Path; import shutil; p=Path('.env'); shutil.copyf
 
 To try the status page, use code `IB-2026-0042` with `cto@northridge-mfg.example`.
 
+## Run the tests
+
+```bash
+python -m pip install pytest
+python -m pytest
+```
+
+The tests use a fake database, so they need no server. They check the session token on every form, that visitor text never becomes part of the SQL, the rate limit, the admin password, and that error details stay on the server.
+
 ## Explore the source
 
 | Area | Where to look |
 | --- | --- |
 | Pages and application routes | [app.py](app.py), [templates/](templates/), [static/](static/) |
 | Database connection and sample data | [database/](database/) |
+| Tests | [tests/](tests/) |
 | Local setup and IIS hosting | [docs/APPLICATION.md](docs/APPLICATION.md), [web.config](web.config) |
 | Our original plan | [docs/PRD.md](docs/PRD.md) |
 | Configuration template | [.env.example](.env.example) |
