@@ -7,12 +7,16 @@ in SQL. The Red Team WILL try SQL injection.
 """
 
 import os
+import re
 import logging
 from flask import g
 
 log = logging.getLogger("ironbark.db")
 
-_ENGINE = os.getenv("DB_ENGINE", "mysql").lower()
+
+def _engine():
+    # Read on every use: app.py loads .env after it imports this module.
+    return os.getenv("DB_ENGINE", "").strip().lower() or "mysql"
 
 
 def init_app(app):
@@ -30,12 +34,13 @@ def _close(exc=None):
 
 def get_db():
     if "db" not in g:
-        if _ENGINE == "mysql":
+        engine = _engine()
+        if engine in ("mysql", "mariadb"):
             g.db = _MySQLDb()
-        elif _ENGINE == "mssql":
+        elif engine == "mssql":
             g.db = _MSSQLDb()
         else:
-            raise RuntimeError(f"Unsupported DB_ENGINE: {_ENGINE}")
+            raise RuntimeError(f"Unsupported DB_ENGINE: {engine}")
     return g.db
 
 
@@ -67,6 +72,12 @@ class _MySQLDb:
             return cur.lastrowid
 
 
+def _to_mssql(sql):
+    """Translate the MySQL-style statements in app.py for SQL Server and pyodbc."""
+    sql = sql.replace("%s", "?")
+    return re.sub(r"\bLIMIT (\d+)\s*$", r"OFFSET 0 ROWS FETCH NEXT \1 ROWS ONLY", sql)
+
+
 class _MSSQLDb:
     def __init__(self):
         import pyodbc
@@ -88,14 +99,11 @@ class _MSSQLDb:
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 
     def query(self, sql, params=()):
-        # pyodbc uses ? placeholders — translate %s from our calling code.
-        sql = sql.replace("%s", "?")
         cur = self.conn.cursor()
-        cur.execute(sql, params)
+        cur.execute(_to_mssql(sql), params)
         return self._rows_to_dicts(cur)
 
     def execute(self, sql, params=()):
-        sql = sql.replace("%s", "?")
         cur = self.conn.cursor()
-        cur.execute(sql, params)
+        cur.execute(_to_mssql(sql), params)
         return cur.rowcount
