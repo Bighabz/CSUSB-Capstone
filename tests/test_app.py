@@ -62,18 +62,50 @@ def test_database_engine_is_read_after_env_file_is_loaded(monkeypatch):
         assert database.get_db() == "sql server"
 
 
+@pytest.mark.parametrize("value", [None, "", "  ", "mysql", "MariaDB"])
+def test_mysql_and_mariadb_use_the_same_driver(monkeypatch, value):
+    monkeypatch.setattr(database, "_MySQLDb", lambda: "mysql")
+    monkeypatch.delenv("DB_ENGINE", raising=False)
+    if value is not None:
+        monkeypatch.setenv("DB_ENGINE", value)
+    with site.app.app_context():
+        assert database.get_db() == "mysql"
+
+
 def test_unknown_database_engine_is_refused(monkeypatch):
     monkeypatch.setenv("DB_ENGINE", "oracle")
     with site.app.app_context(), pytest.raises(RuntimeError, match="oracle"):
         database.get_db()
 
 
-def test_statements_are_translated_for_sql_server():
+def test_queries_reach_sql_server_in_its_own_dialect():
+    sent = []
+
+    class Cursor:
+        description = [("name",)]
+
+        def execute(self, sql, params=()):
+            sent.append((sql, tuple(params)))
+
+        def fetchall(self):
+            return [("Audit",)]
+
+        def close(self):
+            pass
+
+    class Connection:
+        def cursor(self):
+            return Cursor()
+
+    db = object.__new__(database._MSSQLDb)  # the real class, without opening a connection
+    db.conn = Connection()
     sql = "SELECT name FROM products WHERE kind=%s ORDER BY display_order ASC LIMIT 6"
-    assert database._to_mssql(sql) == (
+    assert db.query(sql, ("service",)) == [{"name": "Audit"}]
+    assert sent == [(
         "SELECT name FROM products WHERE kind=? ORDER BY display_order ASC "
-        "OFFSET 0 ROWS FETCH NEXT 6 ROWS ONLY"
-    )
+        "OFFSET 0 ROWS FETCH NEXT 6 ROWS ONLY",
+        ("service",),
+    )]
 
 
 # --- Security controls ---------------------------------------------------------
@@ -85,21 +117,32 @@ def test_security_headers_are_on_every_page(client):
     assert "default-src 'self'" in headers["Content-Security-Policy"]
 
 
-@pytest.mark.parametrize("url", ["/api/contact", "/api/status", "/api/chat", "/api/ai/recommend"])
-def test_forms_need_the_session_token(client, fake_db, url):
-    assert client.post(url, json=GOOD).status_code == 400
-    assert client.post(url, json=GOOD, headers={"X-CSRF-Token": "wrong"}).status_code == 400
+# Every body is valid, so only the missing or wrong token can be the reason for the refusal.
+@pytest.mark.parametrize("url, body", [
+    ("/api/contact", GOOD),
+    ("/api/status", {"code": "IB-0000", "email": "ana@example.com"}),
+    ("/api/chat", {"message": "Hello"}),
+    ("/api/ai/recommend", {"slug": "any-product"}),
+])
+def test_forms_need_the_session_token(client, fake_db, url, body):
+    for headers in ({}, {"X-CSRF-Token": "wrong"}):
+        answer = client.post(url, json=body, headers=headers)
+        assert answer.status_code == 400
+        assert answer.get_json() == {"error": "Invalid session token."}
     assert fake_db.calls == []
 
 
-def test_visitor_text_never_becomes_part_of_the_sql(client, fake_db):
+def test_visitor_text_never_becomes_part_of_the_sql(client, fake_db, monkeypatch):
+    monkeypatch.setattr(site, "_call_university_ai", lambda *_: "reply")
     attack = "'; DROP TABLE products; --"
     assert post(client, "/api/contact", **{**GOOD, "message": attack}).status_code == 200
     client.get("/api/catalog", query_string={"q": attack, "kind": "service"})
-    assert len(fake_db.calls) == 2
-    for sql, params in fake_db.calls:
-        assert "DROP TABLE" not in sql
-        assert any(attack in str(p) for p in params)
+    post(client, "/api/status", code=attack, email="ana@example.com")
+    post(client, "/api/ai/recommend", slug=attack)
+    assert post(client, "/api/chat", message=attack).status_code == 200
+    with_attack = [sql for sql, params in fake_db.calls if any("drop table" in str(p).lower() for p in params)]
+    assert len(with_attack) == 5  # one statement for each of the five requests above
+    assert not any("drop table" in sql.lower() for sql, _ in fake_db.calls)
 
 
 def test_contact_form_is_limited_to_five_a_minute(client, fake_db):
@@ -142,5 +185,8 @@ def test_assistant_errors_stay_on_the_server(client, fake_db, monkeypatch):
 def test_assistant_stops_at_the_daily_limit(monkeypatch):
     monkeypatch.setattr(site, "AI_BUDGET_DAILY", 2)
     monkeypatch.setattr(site, "_ai_call_log", [site.datetime.utcnow()] * 2)
-    with pytest.raises(Exception):
-        site._check_ai_budget()
+    monkeypatch.setattr(site, "AI_API_URL", "https://ai.example")
+    monkeypatch.setattr(site, "AI_API_KEY", "test")
+    monkeypatch.setattr(site.requests, "post", lambda *_, **__: pytest.fail("the AI service was called"))
+    with pytest.raises(RuntimeError, match="Daily"):
+        site._call_university_ai("system text", [])

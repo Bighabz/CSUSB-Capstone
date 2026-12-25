@@ -16,7 +16,7 @@ log = logging.getLogger("ironbark.db")
 
 def _engine():
     # Read on every use: app.py loads .env after it imports this module.
-    return os.getenv("DB_ENGINE", "mysql").strip().lower()
+    return os.getenv("DB_ENGINE", "").strip().lower() or "mysql"
 
 
 def init_app(app):
@@ -35,7 +35,7 @@ def _close(exc=None):
 def get_db():
     if "db" not in g:
         engine = _engine()
-        if engine == "mysql":
+        if engine in ("mysql", "mariadb"):
             g.db = _MySQLDb()
         elif engine == "mssql":
             g.db = _MSSQLDb()
